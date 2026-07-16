@@ -57,7 +57,7 @@ Concrete ports already exist in `src/Extensions/UI/` (`ScriptManager.cs`, `Updat
 
 ## Explicitly deferred (document as known gaps, do not start)
 
-Membership/Forms-Auth/Roles/Profile (`PORT_FORMSAUTH`/`PORT_MEMBERSHIP`/`PORT_ROLES`/`PORT_PROFILE` + `Login`/`ChangePassword`/`CreateUserWizard`/`PasswordRecovery`/`LoginName`); Themes/Skins (`Util.cs:171`); Output/partial caching; Browser capabilities / downlevel rendering (`PORT_BROWSER`); Tracing (`PORT_TRACE`); `Server.Transfer`/`Execute` cross-page posting (`PORT_TRANSFER`); Designer support (out of scope upstream). Keep a running `docs/compatibility-gaps.md` matrix so parity status is visible.
+Membership/Forms-Auth/Roles/Profile (`PORT_FORMSAUTH`/`PORT_MEMBERSHIP`/`PORT_ROLES`/`PORT_PROFILE` + `Login`/`ChangePassword`/`CreateUserWizard`/`PasswordRecovery`/`LoginName`); Themes/Skins (`Util.cs:171`); Output/partial caching; Browser capabilities / downlevel rendering (`PORT_BROWSER`); Tracing (`PORT_TRACE`); `Server.Transfer`/`Execute` cross-page posting (`PORT_TRANSFER`); COM+ page transactions (`Page.TransactionMode`/`IsTransacted`, `PORT_TRANSACTION` — MSDTC-dependent, Windows-only, irrelevant to a cross-platform host); Designer support (out of scope upstream). Keep a running `docs/compatibility-gaps.md` matrix so parity status is visible.
 
 ## Critical files
 
