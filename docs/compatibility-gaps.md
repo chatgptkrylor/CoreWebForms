@@ -35,6 +35,114 @@ page-init instead of classic Framework's silent no-op. This is the intended outc
 Framework security posture, not with the insecure legacy default), but Phase 3 work should treat it as a known,
 deliberate behavior change to call out — not something to "fix" by suppressing the throw.
 
+## Phase 1: `<form>` action drops the query string and doesn't handle `Server.Transfer`/cookieless
+
+**Gap:** `HtmlForm.GetActionAttribute()`'s `#if PORT_VIRTUALDIRECTORY` block
+(`src/WebForms/UI/HtmlControls/HtmlForm.cs:285-345`) is still gated. Its `#else` fallback is a bare
+`Context.Request.Path ?? "./"`, so it never appends `Page.ClientQueryString` (any page requested with a query
+string, e.g. `?page=2`, renders a postback `<form action="...">` that silently drops it), never adjusts for
+`Server.Transfer`/`RewritePath` (`Context.ServerExecuteDepth`/`CurrentExecutionFilePathObject`), and never applies
+`Response.ApplyAppPathModifier` for cookieless sessions.
+
+**Decision: document, do not un-gate yet.** Phase 1's `PageWithForm` test only requests the root path with no query
+string, so the bare fallback passes it trivially — the roadmap previously read as if this gate had been resolved by
+Phase 1, which it hadn't (fixed in the roadmap doc). `Server.Transfer`/`Execute` cross-page posting is already
+explicitly deferred in this doc's "Explicitly deferred" list, but the query-string loss is a plain, everyday
+scenario, not a Transfer/Execute edge case — a future fixture (e.g. a page requested with `?foo=bar` asserting the
+rendered form action) should drive un-gating this properly.
+
+## Phase 1: registered async tasks (`Page.RegisterAsyncTask`) don't run when a page is dispatched via the plain synchronous `IHttpHandler.ProcessRequest`
+
+**Gap:** The synchronous `Page.ProcessRequest(bool, bool)` (`src/WebForms/UI/Page.cs`, reached from
+`IHttpHandler.ProcessRequest(HttpContext)` — exercised by `HostedTestBase.RunPageViaSyncHandler`) only runs
+`FrameworkInitialize` + `ProcessRequestMainAsync` + `ProcessRequestCleanup`; it never creates/executes
+`_asyncTaskManager` tasks. Only the `HttpContext`-based `ProcessRequestAsync(HttpContext)` overload (used by the
+normal async-handler dispatch that `HttpHandlerEndpointFactory`/endpoint routing always prefers for a `Page`, since
+`Page` implements `IHttpAsyncHandler`) calls `_asyncTaskManager.ExecuteTasksAsync`.
+
+**Decision: document, do not implement yet.** This matches the classic Framework code this was ported from: the
+dead `#if PORT_SYNC_PROCESS` block this replaced (see `git show b27ae16~1:src/WebForms/UI/Page.cs`) never called
+the async task manager either — synchronous dispatch and async-task execution were always separate concerns in
+Framework. The gap only bites a page that both registers an async task *and* is dispatched through the
+non-standard synchronous entry point directly (bypassing normal async-handler dispatch, as `RunPageViaSyncHandler`
+does for testing) — no production code path in this repo does that today. Revisit if a real caller needs it.
+
+## Phase 2 (AJAX): `SetFocus` during an async UpdatePanel postback is unsupported
+
+**Gap:** `PageRequestManager.ProcessFocus` (`src/Extensions/UI/PageRequestManager.cs:543-577`) throws
+`NotImplementedException("Focus not supported")` behind `#if PORT_FOCUS`'s `#else` branch (line ~572) whenever a
+control's focus was requested (via `ScriptManager.SetFocus(...)`) during an async postback. `_requireFocusScript`
+is only ever set from that explicit `SetFocus` call path (`PageRequestManager.cs:731-733`), so this does not fire
+on ordinary UpdatePanel partial-postback rendering — confirmed by `UpdatePanelTests.AsyncPostBackRendersUpdatedPanelContentAsDelta`
+(`test/Webforms.Tests/UpdatePanelTests.cs`), which exercises the full async-postback pipeline without hitting it.
+
+**Decision: document, do not un-gate yet.** No test in this repo currently requires focus-management support, and
+the gated implementation depends on `_owner.GetScriptResourceUrl` for `Focus.js` (already wired for other scripts),
+so un-gating is mechanically straightforward if a future fixture needs it — but per the porting methodology, gates
+are only resolved once a real failing test demonstrates the need.
+
+## Phase 2 (AJAX): `IPage.Response` references a type that doesn't exist in SystemWebAdapters
+
+**Gap:** `IPage.Response` (`src/Extensions/UI/IPage.cs:59-63`) and its implementation `PageWrapper.Response`
+(`src/Extensions/UI/PageWrapper.cs:103-109`) are gated behind `PORT_IPAGE` and typed `HttpResponseInternalBase` —
+a type that does not exist anywhere in this codebase or in `Microsoft.AspNetCore.SystemWebAdapters` (confirmed via
+reflection against the referenced `2.0.0` package). It appears to be a stale/aspirational carryover from real
+classic-Framework internals that was never actually portable to this stack.
+
+**Decision: document, do not un-gate as-is.** If `IPage.Response` is ever wired up, it should mirror the existing
+`IPage.Request` pattern (`PageWrapper.cs:95-101`, typed `HttpRequestBase`/backed by `HttpRequestWrapper`) and use
+`HttpResponseBase`/`HttpResponseWrapper` instead of the fictional `HttpResponseInternalBase`. Nothing in this
+codebase needs `IPage.Response` today: the two `PageRequestManager` call sites that used to depend on it
+(`RenderFormCallback`'s `PORT_SWITCHWRITER` block, `RenderPageCallback`'s `PORT_SCRIPTREFERENCE` content-type/cache
+block) were both re-implemented via `_owner.Page.Response` instead — `ScriptManager.Page` (inherited from
+`Control`) already exposes the real, working `System.Web.HttpResponse`, so neither needed the broken `IPage`
+wrapper (see `PageRequestManager.cs:809-833`, `:849-858`).
+
+## Phase 2 (AJAX): secondary `ScriptManager`/`PageRequestManager` gates left in place
+
+Investigated and confirmed off the UpdatePanel partial-rendering critical path, so left gated per the "only
+un-gate once a failing test demands it" rule:
+
+- `PORT_PAGEMTHODS` (`ScriptManager.cs:2023-2029`) — page-methods REST proxy generation, a separate feature from
+  partial rendering. The un-gated code at `ScriptManager.cs:2021` already logs "EnablePageMethods requested but
+  not implemented" when a page tries to use it.
+- `PORT_IE` (`ScriptManager.cs:2296-2323`) — IE-specific `__historyFrame` `<iframe>` emission for the `EnableHistory`
+  feature; downlevel-browser edge case, not exercised by any current test.
+- `PORT_PROFILE` (`ScriptManager.cs:1202-1208`) — Profile/Authentication/Role service script configuration; covered
+  by this repo's existing Membership/Forms-Auth/Roles/Profile deprioritization.
+- `PORT_CUSTOMERROR` (`PageRequestManager.cs:116-136`) and the `PORT_SCRIPTREFERENCE` custom-errors check in
+  `OnPageError` (`PageRequestManager.cs:494-498`) — both affect only async-postback *error* message formatting
+  (custom-errors redirect detection), not the main render path; their `#else` branches degrade to "no custom
+  errors" rather than throwing.
+
+`PORT_SCRIPTREFERENCE` in `RenderPageCallback` (setting the delta response's content-type/cache headers) *was*
+un-gated (see above) rather than left on this list — but along the way we found its own gated body referenced
+`HttpCachePolicy.SetNoServerCaching()`, which doesn't exist on this codebase's `HttpCachePolicy`
+(`Microsoft.AspNetCore.SystemWebAdapters` 2.0.0 only exposes `SetCacheability`/`SetLastModified`/`SetMaxAge`/
+`SetExpires`/`SetOmitVaryStar` — confirmed via reflection) — so it could never have compiled if un-gated as
+written. The real fix uses `SetCacheability(HttpCacheability.NoCache)` instead. The same nonexistent
+`SetNoServerCaching`/`SetNoStore` calls also appear inside the separate, still fully-dead `#if PORT_OUTPUTCACHE`
+block in `src/WebForms/UI/Page.cs:3876-4195` (output-caching support, unrelated to this phase, not un-gated) — if
+that block is ever revisited, its cache-header calls will need the same substitution.
+- Two unconditional (non-gated) `NotImplementedException()` throws in `ScriptManager.cs`'s private nested
+  `StatePersister` class (`Load()`/`Save()` overrides, lines ~2503/2507) back the `EnableHistory` /
+  `AddHistoryPoint` feature (client-side back/forward navigation state), not partial rendering. Out of scope for
+  this phase; revisit only if `EnableHistory` support is requested.
+- `ScriptManager.Visible`'s setter (`ScriptManager.cs:891-901`) unconditionally throws `NotImplementedException()`
+  (no gate, no message) — consistent with `[NonVisualControl]` semantics (setting `Visible` on a non-rendering
+  control is meaningless in classic ASP.NET AJAX too), so left as-is. Note it's a bare, message-less throw unlike
+  its sibling guarded setters in the same file (which all throw `InvalidOperationException(AtlasWeb.*)`); worth
+  tidying up if this file gets touched again, but not a functional gap since no code here sets `ScriptManager.Visible`.
+
+## `test08` (`scripts.aspx`) fixture note — was stale, not a product gap
+
+`test/Compiler.Dynamic.Tests/assets/test08/scripts.aspx._0.html` (the golden fixture for the `ScriptManager`
+script-registration/bundling test) predated two unrelated prior renames: the assembly rename to `CoreWebForms.*`
+(`#455`/`#456`) and an embedded-script-resource URL scheme change (`__webforms/_scripts2?s=...` →
+`/__webforms/resource?s=...`). The `Assert.Inconclusive("Currently broken on CI")` skip masked this drift. Un-skipped,
+diffed against live output (confirmed byte-stable across 3 runs), and regenerated from the real captured output —
+no product-code change was needed.
+
 ## Non-deterministic ViewState content (test fixture note, not a product gap)
 
 `test/Compiler.Dynamic.Tests/assets/test14` (`sitemapdemo.aspx`) renders a `Menu` bound to a `SiteMapDataSource`

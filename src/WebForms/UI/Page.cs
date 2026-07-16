@@ -4871,21 +4871,29 @@ window.onload = WebForm_RestoreScrollPosition;
         }
     }
 
-    // !! IMPORTANT !!
-    // If you change this method, also change ProcessRequestAsync(bool, bool).
-    //
     // Framework's synchronous path ran its own copy of ProcessRequestMain plus transaction (IsTransacted) and
     // IIS7 trace bookkeeping. None of that is ported here (transactions are explicitly out of scope, see
     // docs/compatibility-roadmap.md), so rather than reimplement dead infrastructure, synchronous callers are
-    // served by running the async pipeline to completion synchronously.
+    // served by running the async pipeline to completion synchronously. Registered async tasks
+    // (Page.RegisterAsyncTask) are not executed on this path, matching the classic synchronous ProcessRequest's
+    // behavior (that path never called the async task manager either) — see docs/compatibility-gaps.md.
     private void ProcessRequest(bool includeStagesBeforeAsyncPoint, bool includeStagesAfterAsyncPoint)
     {
-        ProcessRequestAsync(includeStagesBeforeAsyncPoint, includeStagesAfterAsyncPoint).GetAwaiter().GetResult();
+        try
+        {
+            ProcessRequestAsync(includeStagesBeforeAsyncPoint, includeStagesAfterAsyncPoint).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            if (includeStagesAfterAsyncPoint)
+            {
+                // Call Unload events; mirrors the ProcessRequestAsync(HttpContext) overload's finally block.
+                ProcessRequestCleanup();
+            }
+        }
     }
 
     // TAP version of ProcessRequest(bool, bool)
-    // !! IMPORTANT !!
-    // If you change this method, also change ProcessRequest(bool, bool).
     private async Task ProcessRequestAsync(bool includeStagesBeforeAsyncPoint, bool includeStagesAfterAsyncPoint)
     {
         // Initialize the object and build the tree of controls.

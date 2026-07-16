@@ -104,16 +104,6 @@ public class PageTests : HostedTestBase
         Assert.IsTrue(result.Contains("""<span id="Label1">hello</span>"""), $"Expected the label to reflect the changed TextBox value. Actual: {result}");
     }
 
-    // Allows for data protection to be turned off so ViewState/EventValidation output is deterministic for assertions.
-    private sealed class NoopDataProtector : IDataProtector, IDataProtectionProvider
-    {
-        public IDataProtector CreateProtector(string purpose) => this;
-
-        public byte[] Protect(byte[] plaintext) => plaintext;
-
-        public byte[] Unprotect(byte[] protectedData) => protectedData;
-    }
-
     private sealed class PageWithRoutingAPI : Page
     {
         protected override void FrameworkInitialize()

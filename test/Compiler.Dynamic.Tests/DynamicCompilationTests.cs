@@ -46,11 +46,6 @@ public partial class DynamicCompilationTests
     [DataRow("test15", "ObjectDataSourceSample.aspx")]
     public async Task CompiledPageRuns(string test, params string[] pages)
     {
-        if (test == "test08")
-        {
-            Assert.Inconclusive("Currently broken on CI");
-        }
-
         if (test == "test13")
         {
             Assert.Inconclusive("Not implemented yet");

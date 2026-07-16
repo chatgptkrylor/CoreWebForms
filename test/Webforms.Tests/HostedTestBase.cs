@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using System.Web;
 using System.Web.UI;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SystemWebAdapters;
@@ -16,6 +17,16 @@ namespace WebForms.Tests;
 
 public abstract partial class HostedTestBase
 {
+    // Allows data protection to be turned off so ViewState/EventValidation output is deterministic for assertions.
+    protected sealed class NoopDataProtector : IDataProtector, IDataProtectionProvider
+    {
+        public IDataProtector CreateProtector(string purpose) => this;
+
+        public byte[] Protect(byte[] plaintext) => plaintext;
+
+        public byte[] Unprotect(byte[] protectedData) => protectedData;
+    }
+
     protected async Task<string> RunPage<TPage>(Action<IServiceCollection>? servicesConfigure = null, string? path = null)
         where TPage : Page, new()
     {
@@ -64,7 +75,8 @@ public abstract partial class HostedTestBase
                     services.AddDistributedMemoryCache();
                     services.AddSystemWebAdapters()
                         .AddWrappedAspNetCoreSession()
-                        .AddWebForms();
+                        .AddWebForms()
+                        .AddScriptManager();
 
                     servicesConfigure?.Invoke(services);
                 });
@@ -84,8 +96,50 @@ public abstract partial class HostedTestBase
         where TPage : Page, new()
     {
         path ??= "/";
-        using var host = await CreateHostAsync<TPage>(servicesConfigure);
-        using var client = host.GetTestClient();
+        var (host, client, postData) = await PreparePostBackAsync<TPage>(formValues, servicesConfigure, path);
+        using var disposeHost = host;
+        using var disposeClient = client;
+
+        using var response = await client.PostAsync(path, new FormUrlEncodedContent(postData));
+        return await response.Content.ReadAsStringAsync();
+    }
+
+    /// <summary>
+    /// Like <see cref="RunPostBack{TPage}"/>, but marks the POST as an UpdatePanel async postback (the
+    /// <c>__ASYNCPOST</c> form field and <c>X-MicrosoftAjax: Delta=true</c> header that
+    /// <c>PageRequestManager.IsAsyncPostBackRequest</c> checks for), returning the pipe-delimited delta
+    /// response body instead of a full HTML page.
+    /// </summary>
+    protected async Task<string> RunAsyncPostBack<TPage>(IDictionary<string, string> formValues, Action<IServiceCollection>? servicesConfigure = null, string? path = null)
+        where TPage : Page, new()
+    {
+        path ??= "/";
+        var (host, client, postData) = await PreparePostBackAsync<TPage>(formValues, servicesConfigure, path);
+        using var disposeHost = host;
+        using var disposeClient = client;
+        postData["__ASYNCPOST"] = "true";
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, path)
+        {
+            Content = new FormUrlEncodedContent(postData),
+        };
+        request.Headers.Add("X-MicrosoftAjax", "Delta=true");
+
+        using var response = await client.SendAsync(request);
+        return await response.Content.ReadAsStringAsync();
+    }
+
+    /// <summary>
+    /// Shared setup for <see cref="RunPostBack{TPage}"/>/<see cref="RunAsyncPostBack{TPage}"/>: hosts
+    /// <typeparamref name="TPage"/>, performs the initial GET, and scrapes its rendered hidden fields
+    /// (__VIEWSTATE, __EVENTVALIDATION, etc.) merged with <paramref name="formValues"/> into POST data. The
+    /// caller owns disposing the returned <see cref="IHost"/> and <see cref="HttpClient"/>.
+    /// </summary>
+    private static async Task<(IHost Host, HttpClient Client, Dictionary<string, string> PostData)> PreparePostBackAsync<TPage>(IDictionary<string, string> formValues, Action<IServiceCollection>? servicesConfigure, string path)
+        where TPage : Page, new()
+    {
+        var host = await CreateHostAsync<TPage>(servicesConfigure);
+        var client = host.GetTestClient();
 
         var initialHtml = await client.GetStringAsync(path);
 
@@ -99,8 +153,7 @@ public abstract partial class HostedTestBase
             postData[key] = value;
         }
 
-        using var response = await client.PostAsync(path, new FormUrlEncodedContent(postData));
-        return await response.Content.ReadAsStringAsync();
+        return (host, client, postData);
     }
 
     private static async Task<IHost> CreateHostAsync<TPage>(Action<IServiceCollection>? servicesConfigure)
@@ -127,7 +180,8 @@ public abstract partial class HostedTestBase
                     services.AddSystemWebAdapters()
                         .AddWrappedAspNetCoreSession()
                         .AddHttpHandler<TPage>("/")
-                        .AddWebForms();
+                        .AddWebForms()
+                        .AddScriptManager();
 
                     servicesConfigure?.Invoke(services);
 
