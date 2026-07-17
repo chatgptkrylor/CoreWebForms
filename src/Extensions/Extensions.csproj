@@ -5,7 +5,7 @@
     <TargetFrameworks>net9.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>disable</Nullable>
-    <AssemblyName>CoreWebForms.SystemWebExtensions</AssemblyName>
+    <AssemblyName>WebFormsBridge.SystemWebExtensions</AssemblyName>
     <RootNamespace>System.Web</RootNamespace>
   </PropertyGroup>
 

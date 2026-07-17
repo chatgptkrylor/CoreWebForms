@@ -4,7 +4,7 @@
     <TargetFrameworks>net9.0</TargetFrameworks>
     <Nullable>enable</Nullable>
     <IsShipped>true</IsShipped>
-    <AssemblyName>CoreWebForms.ConfigurationManager</AssemblyName>
+    <AssemblyName>WebFormsBridge.ConfigurationManager</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

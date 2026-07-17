@@ -148,6 +148,6 @@ no product-code change was needed.
 `test/Compiler.Dynamic.Tests/assets/test14` (`sitemapdemo.aspx`) renders a `Menu` bound to a `SiteMapDataSource`
 whose `Web.sitemap` has nodes without a `url` attribute. `XmlSiteMapProvider.ConvertFromXmlNode`
 (`src/WebForms/XmlSiteMapProvider.cs:908`) assigns those a fresh `Guid.NewGuid()` as their key on every site map
-load — faithful classic-Framework behavior, not a CoreWebForms bug — which flows into the rendered `__VIEWSTATE`
+load — faithful classic-Framework behavior, not a WebFormsBridge bug — which flows into the rendered `__VIEWSTATE`
 value and makes it different on every run. `DynamicCompilationTests.RedactViewState` masks the `__VIEWSTATE` field's
 value before comparison so the fixture can still assert everything else byte-for-byte.
