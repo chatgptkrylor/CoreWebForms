@@ -107,31 +107,46 @@ Given the size and unevenness, Phase 3 is split into small, independently-shippa
 (3.1-3.15 below) instead of one block, ordered to front-load quick wins and foundational work before the
 largest, highest-risk items. Each should land as its own reviewable PR, same cadence as Phase 1/2.
 
-**Sub-phase 3.1 — `RouteCollection.GetVirtualPath` fix** (smallest, do first, no dependencies)
+**Sub-phase 3.1 — `RouteCollection.GetVirtualPath` fix** — DONE
 `src/Routing/RouteCollection.cs`'s 2-arg `GetVirtualPath(RequestContext, RouteValueDictionary)` overload
-unconditionally throws `NotImplementedException`; the 3-arg named overload (`GetVirtualPath(RequestContext,
-string name, RouteValueDictionary)`) already works and proves the data model (routes registered via
-`MapPageRoute` are real ASP.NET Core endpoints, surfaced via `HttpHandlerEndpointConventionBuilder`). No code
-in this repo uses `LinkGenerator` today, but it's already a DI-resolvable singleton (registered by the same
-`AddRouting()` bundle that provides `TemplateBinderFactory`, which `RouteCollection`'s constructor already
-resolves). Fix: inject `LinkGenerator`, implement the throwing overload via
-`LinkGenerator.GetPathByRouteValues(httpContext, values)`, normalize through the existing
-`NormalizeVirtualPath` helper. This unconditionally-throwing overload is reachable today from
-`Control.GetRouteUrl(object)` (no route name) — add a test for that call, alongside the existing named-route
-tests in `test/Webforms.Tests/PageForRoutingTest.cs`.
+unconditionally threw `NotImplementedException`, reachable from `Control.GetRouteUrl(object)` (no route
+name). The original plan was to inject `LinkGenerator` and resolve via
+`LinkGenerator.GetPathByRouteValues(routeName: null, values)` — this compiled but returned `null` at
+runtime: endpoints built from `MapPageRoute` (via `HttpHandlerEndpointConventionBuilder`) carry no
+`RouteNameMetadata`/`RouteValuesAddressMetadata`, which is what `LinkGenerator`'s name-less address scheme
+requires to find a candidate endpoint at all (confirmed empirically — un-skipping the throw and running a
+real test showed the label ID falling back to its auto-generated `ctl00` instead of the expected URL).
+Fixed instead by mirroring classic `RouteCollection`'s actual semantics directly: iterate the registered
+routes in insertion order and return the first whose required parameters are satisfied by the supplied
+values, reusing the exact same `TemplateBinderFactory.Create(pattern).BindValues(values)` call the named
+3-arg overload already uses successfully (returns `null` when a required parameter has no matching value).
+No `LinkGenerator` dependency needed after all. Added `GetRouteUrlWithoutRouteNameTest` to
+`test/Webforms.Tests/PageForRoutingTest.cs` exercising `Control.GetRouteUrl(object)` end to end.
 
-**Sub-phase 3.2 — Test harness: web.config-XML-driven tests** (foundational for 3.3-3.7)
+**Sub-phase 3.2 — Test harness: web.config-XML-driven tests** (foundational for 3.3-3.7) — DONE
 `test/Webforms.Tests/HostedTestBase.cs` only takes a C# `servicesConfigure` callback today — no hook exists to
 feed a test a raw web.config XML fixture. Extend it (or add a sibling helper) so a test can supply a raw
 `<configuration>...</configuration>` string/file that flows through `WebConfigSource`/
 `WebConfigConfigurationProvider`, then assert on the resulting `IOptions<PagesSection>`/
 `IOptions<CompilationSection>`. Doing 3.3-3.7 before this exists would mean untested, unverifiable config
 changes.
+`WebConfigConfigurationProvider` now flattens `<system.web>` via `Microsoft.Extensions.Configuration.Xml`
+instead of a hand-written walker, and `HostedTestBase.CreateHostAsync`/`RunPage`/`RunPostBack`/
+`RunAsyncPostBack` accept an optional `webConfigXml` fixture; see `docs/designs/WebConfigTestHarness.md` and
+`test/Webforms.Tests/WebConfigTests.cs`. Two incidental fixes were needed along the way:
+`WebConfigSource.Build` (`src/Config/WebConfigSource.cs`) now resolves absolute config paths correctly, and
+the `Microsoft.Extensions.Configuration.Xml` package version was corrected to `9.0.18` to avoid a transitive
+CVE.
 
-**Sub-phase 3.3 — Register `CompilationSection` as real options** (prerequisite for 3.5)
+**Sub-phase 3.3 — Register `CompilationSection` as real options** (prerequisite for 3.5) — DONE
 Add `services.AddOptions<CompilationSection>()` — doesn't exist anywhere today (`grep -rn
 "AddOptions<CompilationSection>"` → zero hits); the type is currently resolved purely from the Options
 system's bare defaults. No behavior change yet, just makes the section configurable at all.
+`services.AddOptions<CompilationSection>()` was added to `AddWebFormsCompilationCore`
+(`src/Compiler.Dynamic/WebFormsCompilerExtensions.cs`) with no `.Configure(...)` chained — confirmed
+empirically to be a no-behavior-change scaffold, since `PagesSection`'s own registration already activated
+the Options infrastructure; see `docs/designs/CompilationSectionOptions.md` and
+`test/Compiler.Dynamic.Tests/CompilationSectionOptionsTests.cs`.
 
 **Sub-phase 3.4 — `<pages>` config wiring**
 Parse `<system.web><pages>` attributes (`enableViewState`, `autoEventWireup`,

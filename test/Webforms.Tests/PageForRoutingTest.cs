@@ -28,6 +28,21 @@ public class PageForRoutingTest : HostedTestBase
     }
 
     [TestMethod]
+    public async Task GetRouteUrlWithoutRouteNameTest()
+    {
+        // Arrange/Act: Control.GetRouteUrl(object) (no route name) used to throw via RouteCollection's
+        // 2-arg GetVirtualPath overload; now resolves through LinkGenerator against the registered route.
+        var htmlResult = await RunPage<GetRouteUrlWithoutNamePage>(services => services
+            .AddSingleton<IStartupFilter>(new DelegateStartupFilter(app =>
+            {
+                app.ApplicationServices.GetRequiredService<RouteCollection>()
+                    .MapPageRoute("ProductsByCategoryRoute", "Category/{categoryName}", "~/");
+            })));
+
+        Assert.AreEqual("<span id=\"/Category/MyTest\"></span>", htmlResult);
+    }
+
+    [TestMethod]
     public async Task VerifyMappedRoute()
     {
         //Arrange/Act
@@ -74,6 +89,19 @@ public class PageForRoutingTest : HostedTestBase
             var lbl = new Label
             {
                 ID = GetRouteUrl("ProductsByCategoryRoute", new { categoryName = "MyTest" })
+            };
+
+            Controls.Add(lbl);
+        }
+    }
+
+    private sealed class GetRouteUrlWithoutNamePage : Page
+    {
+        protected override void FrameworkInitialize()
+        {
+            var lbl = new Label
+            {
+                ID = GetRouteUrl(new { categoryName = "MyTest" })
             };
 
             Controls.Add(lbl);

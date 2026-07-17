@@ -93,6 +93,8 @@ public static class WebFormsCompilerExtensions
                     }
                 }
             });
+
+        services.AddOptions<CompilationSection>();
     }
 
     internal static IEnumerable<RoslynError> ConvertToErrors(this ImmutableArray<Diagnostic> diagnostics)

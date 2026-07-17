@@ -27,10 +27,10 @@ public abstract partial class HostedTestBase
         public byte[] Unprotect(byte[] protectedData) => protectedData;
     }
 
-    protected async Task<string> RunPage<TPage>(Action<IServiceCollection>? servicesConfigure = null, string? path = null)
+    protected async Task<string> RunPage<TPage>(Action<IServiceCollection>? servicesConfigure = null, string? path = null, string? webConfigXml = null)
         where TPage : Page, new()
     {
-        using var host = await CreateHostAsync<TPage>(servicesConfigure);
+        using var host = await CreateHostAsync<TPage>(servicesConfigure, webConfigXml);
         using var client = host.GetTestClient();
 
         return await client.GetStringAsync(path ?? "/");
@@ -92,11 +92,11 @@ public abstract partial class HostedTestBase
     /// Performs an initial GET to collect the rendered hidden fields (__VIEWSTATE, __EVENTVALIDATION, etc.), then
     /// POSTs them back along with <paramref name="formValues"/> to simulate a browser postback.
     /// </summary>
-    protected async Task<string> RunPostBack<TPage>(IDictionary<string, string> formValues, Action<IServiceCollection>? servicesConfigure = null, string? path = null)
+    protected async Task<string> RunPostBack<TPage>(IDictionary<string, string> formValues, Action<IServiceCollection>? servicesConfigure = null, string? path = null, string? webConfigXml = null)
         where TPage : Page, new()
     {
         path ??= "/";
-        var (host, client, postData) = await PreparePostBackAsync<TPage>(formValues, servicesConfigure, path);
+        var (host, client, postData) = await PreparePostBackAsync<TPage>(formValues, servicesConfigure, path, webConfigXml);
         using var disposeHost = host;
         using var disposeClient = client;
 
@@ -110,11 +110,11 @@ public abstract partial class HostedTestBase
     /// <c>PageRequestManager.IsAsyncPostBackRequest</c> checks for), returning the pipe-delimited delta
     /// response body instead of a full HTML page.
     /// </summary>
-    protected async Task<string> RunAsyncPostBack<TPage>(IDictionary<string, string> formValues, Action<IServiceCollection>? servicesConfigure = null, string? path = null)
+    protected async Task<string> RunAsyncPostBack<TPage>(IDictionary<string, string> formValues, Action<IServiceCollection>? servicesConfigure = null, string? path = null, string? webConfigXml = null)
         where TPage : Page, new()
     {
         path ??= "/";
-        var (host, client, postData) = await PreparePostBackAsync<TPage>(formValues, servicesConfigure, path);
+        var (host, client, postData) = await PreparePostBackAsync<TPage>(formValues, servicesConfigure, path, webConfigXml);
         using var disposeHost = host;
         using var disposeClient = client;
         postData["__ASYNCPOST"] = "true";
@@ -135,10 +135,10 @@ public abstract partial class HostedTestBase
     /// (__VIEWSTATE, __EVENTVALIDATION, etc.) merged with <paramref name="formValues"/> into POST data. The
     /// caller owns disposing the returned <see cref="IHost"/> and <see cref="HttpClient"/>.
     /// </summary>
-    private static async Task<(IHost Host, HttpClient Client, Dictionary<string, string> PostData)> PreparePostBackAsync<TPage>(IDictionary<string, string> formValues, Action<IServiceCollection>? servicesConfigure, string path)
+    private static async Task<(IHost Host, HttpClient Client, Dictionary<string, string> PostData)> PreparePostBackAsync<TPage>(IDictionary<string, string> formValues, Action<IServiceCollection>? servicesConfigure, string path, string? webConfigXml = null)
         where TPage : Page, new()
     {
-        var host = await CreateHostAsync<TPage>(servicesConfigure);
+        var host = await CreateHostAsync<TPage>(servicesConfigure, webConfigXml);
         var client = host.GetTestClient();
 
         var initialHtml = await client.GetStringAsync(path);
@@ -156,10 +156,20 @@ public abstract partial class HostedTestBase
         return (host, client, postData);
     }
 
-    private static async Task<IHost> CreateHostAsync<TPage>(Action<IServiceCollection>? servicesConfigure)
+    protected static async Task<IHost> CreateHostAsync<TPage>(Action<IServiceCollection>? servicesConfigure = null, string? webConfigXml = null)
         where TPage : Page, new()
     {
-        return await Host.CreateDefaultBuilder()
+        var builder = Host.CreateDefaultBuilder();
+        string? webConfigPath = null;
+
+        if (webConfigXml is not null)
+        {
+            webConfigPath = Path.GetTempFileName();
+            File.WriteAllText(webConfigPath, webConfigXml);
+            builder.UseWebConfig(webConfigPath, isOptional: false);
+        }
+
+        var host = await builder
             .ConfigureWebHost(app =>
             {
                 app.UseTestServer();
@@ -188,6 +198,13 @@ public abstract partial class HostedTestBase
                 });
             })
             .StartAsync();
+
+        if (webConfigPath is not null)
+        {
+            host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopped.Register(() => File.Delete(webConfigPath));
+        }
+
+        return host;
     }
 
     [GeneratedRegex("""<input type="hidden" name="(?<name>[^"]+)" id="[^"]*" value="(?<value>[^"]*)" />""")]
