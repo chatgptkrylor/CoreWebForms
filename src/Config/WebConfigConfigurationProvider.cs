@@ -35,6 +35,7 @@ internal sealed class WebConfigConfigurationProvider : FileConfigurationProvider
 
         ReadAppSettings(doc, data);
         ReadConnectionStrings(doc, data);
+        ReadSystemWeb(doc, data);
 
         return data;
     }
@@ -76,6 +77,34 @@ internal sealed class WebConfigConfigurationProvider : FileConfigurationProvider
                         data[$"ConnectionStringProviders:{name}"] = providerName;
                     }
                 }
+            }
+        }
+    }
+
+    private static void ReadSystemWeb(XmlDocument doc, Dictionary<string, string?> data)
+    {
+        var systemWeb = doc.SelectSingleNode("/configuration/system.web");
+
+        if (systemWeb is null)
+        {
+            return;
+        }
+
+        using var stream = new MemoryStream();
+        using (var writer = XmlWriter.Create(stream, new XmlWriterSettings { OmitXmlDeclaration = true }))
+        {
+            systemWeb.WriteTo(writer);
+        }
+
+        stream.Position = 0;
+
+        var configuration = new ConfigurationBuilder().AddXmlStream(stream).Build();
+
+        foreach (var (key, value) in configuration.AsEnumerable())
+        {
+            if (value is not null)
+            {
+                data[$"system.web:{key}"] = value;
             }
         }
     }
