@@ -52,8 +52,8 @@ public class WebConfigTests : HostedTestBase
         var configuration = host.Services.GetRequiredService<IConfiguration>();
 
         // Assert
-        Assert.AreEqual("Foo", configuration["system.web:compilation:assemblies:0:assembly"]);
-        Assert.AreEqual("Bar", configuration["system.web:compilation:assemblies:1:assembly"]);
+        Assert.AreEqual("Foo", configuration["system.web:compilation:assemblies:add:0:assembly"]);
+        Assert.AreEqual("Bar", configuration["system.web:compilation:assemblies:add:1:assembly"]);
     }
 
     private sealed class EmptyPage : Page

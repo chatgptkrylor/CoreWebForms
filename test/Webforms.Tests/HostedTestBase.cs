@@ -156,10 +156,20 @@ public abstract partial class HostedTestBase
         return (host, client, postData);
     }
 
-    private static async Task<IHost> CreateHostAsync<TPage>(Action<IServiceCollection>? servicesConfigure)
+    protected static async Task<IHost> CreateHostAsync<TPage>(Action<IServiceCollection>? servicesConfigure = null, string? webConfigXml = null)
         where TPage : Page, new()
     {
-        return await Host.CreateDefaultBuilder()
+        var builder = Host.CreateDefaultBuilder();
+        string? webConfigPath = null;
+
+        if (webConfigXml is not null)
+        {
+            webConfigPath = Path.GetTempFileName();
+            File.WriteAllText(webConfigPath, webConfigXml);
+            builder.UseWebConfig(webConfigPath, isOptional: false);
+        }
+
+        var host = await builder
             .ConfigureWebHost(app =>
             {
                 app.UseTestServer();
@@ -188,6 +198,13 @@ public abstract partial class HostedTestBase
                 });
             })
             .StartAsync();
+
+        if (webConfigPath is not null)
+        {
+            host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopped.Register(() => File.Delete(webConfigPath));
+        }
+
+        return host;
     }
 
     [GeneratedRegex("""<input type="hidden" name="(?<name>[^"]+)" id="[^"]*" value="(?<value>[^"]*)" />""")]
