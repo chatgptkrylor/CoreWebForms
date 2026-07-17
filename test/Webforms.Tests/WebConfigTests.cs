@@ -56,6 +56,25 @@ public class WebConfigTests : HostedTestBase
         Assert.AreEqual("Bar", configuration["system.web:compilation:assemblies:add:1:assembly"]);
     }
 
+    [TestMethod]
+    public async Task RunPageAcceptsWebConfigXmlWithoutAffectingRenderedOutput()
+    {
+        // Arrange
+        const string webConfigXml = """
+            <configuration>
+              <system.web>
+                <pages enableSessionState="True" />
+              </system.web>
+            </configuration>
+            """;
+
+        // Act
+        var result = await RunPage<EmptyPage>(webConfigXml: webConfigXml);
+
+        // Assert
+        Assert.AreEqual(string.Empty, result);
+    }
+
     private sealed class EmptyPage : Page
     {
     }
