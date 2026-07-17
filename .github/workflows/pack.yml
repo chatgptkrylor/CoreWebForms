@@ -60,11 +60,11 @@ jobs:
         echo "UncommittedChanges: ${{ env.GitVersion_UncommittedChanges }}"
         echo "CommitDate: ${{ env.GitVersion_CommitDate }}"
     - name: Restore dependencies
-      run: dotnet restore CoreWebForms.Packages.slnf
+      run: dotnet restore WebFormsBridge.Packages.slnf
     - name: Build
-      run: dotnet build CoreWebForms.Packages.slnf -c Release --no-restore
+      run: dotnet build WebFormsBridge.Packages.slnf -c Release --no-restore
     - name: Pack
-      run: dotnet pack CoreWebForms.Packages.slnf -c Release
+      run: dotnet pack WebFormsBridge.Packages.slnf -c Release
     - name: Upload artifact
       uses: actions/upload-artifact@v4.3.1
       with:

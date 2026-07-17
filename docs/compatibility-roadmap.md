@@ -1,8 +1,8 @@
-# CoreWebForms → Classic-WebForms Compatibility Roadmap
+# WebFormsBridge → Classic-WebForms Compatibility Roadmap
 
 ## Context
 
-`chatgptkrylor/CoreWebForms` is a fork of `CoreWebForms/CoreWebForms` (currently **identical to upstream** — no custom commits yet). It is a **cross-platform `net9.0` reimplementation** of classic ASP.NET WebForms (`System.Web`) layered on ASP.NET Core + `Microsoft.AspNetCore.SystemWebAdapters`. It is **not** a Windows/IIS hosting port. Binary compatibility with existing WebForms *binaries* is delivered by two type-forwarding shim assemblies (`System.Web` / `System.Web.Extensions`, versioned `4.0.1.0` so they win over the framework assemblies at bind time).
+`chatgptkrylor/WebFormsBridge` is a fork of `CoreWebForms/CoreWebForms` (originally identical to upstream at fork time — see git history for what's diverged since). It is a **cross-platform `net9.0` reimplementation** of classic ASP.NET WebForms (`System.Web`) layered on ASP.NET Core + `Microsoft.AspNetCore.SystemWebAdapters`. It is **not** a Windows/IIS hosting port. Binary compatibility with existing WebForms *binaries* is delivered by two type-forwarding shim assemblies (`System.Web` / `System.Web.Extensions`, versioned `4.0.1.0` so they win over the framework assemblies at bind time).
 
 The `src/WebForms` code is a near-verbatim port of the .NET Framework reference source. **Incompleteness is expressed two ways:** ~180 `NotImplemented`/`NotSupported` throws, and — dominant — a large number of `#if PORT_*` preprocessor gates that fence off whole subsystems (`Page.cs` alone has 49). "Improving compatibility" therefore mostly means **un-gating `#if PORT_*` blocks and adapting the Framework code inside them to the ASP.NET Core / SystemWebAdapters world**, backed by parity tests.
 
@@ -17,8 +17,8 @@ The `src/WebForms` code is a near-verbatim port of the .NET Framework reference 
 ## Phase 0 — Set up the working repo & baseline
 
 1. Clone the fork into the working dir (it currently only exists in scratchpad):
-   `git clone https://github.com/chatgptkrylor/CoreWebForms.git /home/krylor/dev/Opensource/CoreWebForms` and add `upstream` remote.
-2. Build + run tests to confirm green baseline: `dotnet build CoreWebForms.sln` then `dotnet test`. Requires .NET SDK `9.0.203` (per `global.json`) and the `corewebforms` NuGet feed in `nuget.config`.
+   `git clone https://github.com/chatgptkrylor/WebFormsBridge.git /home/krylor/dev/Opensource/CoreWebForms` and add `upstream` remote.
+2. Build + run tests to confirm green baseline: `dotnet build WebFormsBridge.sln` then `dotnet test`. Requires .NET SDK `9.0.203` (per `global.json`) and the `corewebforms` NuGet feed in `nuget.config`.
 3. Create a `parity` fixture folder convention mirroring `test/Compiler.Dynamic.Tests/assets/` for all new work.
 
 ## Phase 1 — Core postback + `<form>` + ViewState round-trip (FOUNDATIONAL)
@@ -204,7 +204,7 @@ sorting integration → parity fixture) rather than attempting it as one block.
 Requires, from scratch: a directive parser for `<%@ WebHandler %>`, a codegen path producing an
 `IHttpHandler`-implementing type, registration into `PageCompilationOptions.AddParser`
 (`src/Compiler.Dynamic/WebFormsCompilerExtensions.cs`), removing the `.props`-level exclusion
-(`CoreWebForms.Compiler.DefaultItems.props:20`), and wiring compiled handlers into the existing
+(`WebFormsBridge.Compiler.DefaultItems.props:20`), and wiring compiled handlers into the existing
 `IHttpHandlerCollection`/`HttpHandlerEndpointFactory` dispatch (already reusable, ready to host arbitrary
 `IHttpHandler`s once one exists). Recommend its own further breakdown when reached (parser → codegen →
 registration/dispatch → fixture), same as `LinqDataSource`.
@@ -230,7 +230,7 @@ Membership/Forms-Auth/Roles/Profile (`PORT_FORMSAUTH`/`PORT_MEMBERSHIP`/`PORT_RO
 - ViewState: `src/WebForms/UI/StateBag.cs`, `src/WebForms/UI/ObjectStateFormatter.cs`, `src/WebForms/UI/HiddenFieldPageStatePersister.cs`
 - AJAX: `src/Extensions/UI/ScriptManager.cs`, `src/Extensions/UI/UpdatePanel.cs`, `src/Extensions/ScriptManagerExtensions.cs`
 - Config: `src/Config/WebConfigConfigurationProvider.cs`, `src/WebForms/Compilation/BatchParser.cs`, `src/WebForms/Compilation/CompilationUtil.cs`, `src/WebForms/UI/PagesConfiguration.cs`
-- Compilation/tooling: `src/Compiler.Dynamic/SystemWebCompilation.cs`, `src/Compiler/Build/*.targets`, `CoreWebForms.Compiler.DefaultItems.props`
+- Compilation/tooling: `src/Compiler.Dynamic/SystemWebCompilation.cs`, `src/Compiler/Build/*.targets`, `WebFormsBridge.Compiler.DefaultItems.props`
 - Tests (parity harness): `test/Compiler.Dynamic.Tests/DynamicCompilationTests.cs` + `assets/`, `test/Webforms.Tests/PageTests.cs`
 
 ## Verification

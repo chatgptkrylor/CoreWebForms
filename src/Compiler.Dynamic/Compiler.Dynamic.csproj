@@ -5,7 +5,7 @@
     <TargetFrameworks>net9.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AssemblyName>CoreWebForms.Compiler.Dynamic</AssemblyName>
+    <AssemblyName>WebFormsBridge.Compiler.Dynamic</AssemblyName>
     <RootNamespace>WebForms.Compiler.Dynamic</RootNamespace>
   </PropertyGroup>
 

@@ -10,8 +10,8 @@
     <AspNetCompilePath>$(_AspNetCompilerRoot)aspnet_compiler.dll</AspNetCompilePath>
   </PropertyGroup>
  
-  <Import Project="$(MSBuildThisFileDirectory)CoreWebForms.Compiler.DefaultItems.targets"/>
-  <Import Project="$(MSBuildThisFileDirectory)CoreWebForms.Compiler.Runtime.targets" Condition="$(EnableRuntimeAspxCompilation)" />
-  <Import Project="$(MSBuildThisFileDirectory)CoreWebForms.Compiler.Static.targets" Condition="!$(EnableRuntimeAspxCompilation)" />
+  <Import Project="$(MSBuildThisFileDirectory)WebFormsBridge.Compiler.DefaultItems.targets"/>
+  <Import Project="$(MSBuildThisFileDirectory)WebFormsBridge.Compiler.Runtime.targets" Condition="$(EnableRuntimeAspxCompilation)" />
+  <Import Project="$(MSBuildThisFileDirectory)WebFormsBridge.Compiler.Static.targets" Condition="!$(EnableRuntimeAspxCompilation)" />
 
 </Project>

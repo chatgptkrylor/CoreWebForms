@@ -1,6 +1,6 @@
 {
   "solution": {
-    "path": "CoreWebForms.sln",
+    "path": "WebFormsBridge.sln",
     "projects": [
       "src\\Compiler.Dynamic\\Compiler.Dynamic.csproj",
       "src\\Compiler\\Compiler.csproj",

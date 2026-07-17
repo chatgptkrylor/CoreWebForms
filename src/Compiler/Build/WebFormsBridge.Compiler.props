@@ -1,10 +1,10 @@
 <Project>
-  <Import Project="CoreWebForms.Compiler.DefaultItems.props"/>
+  <Import Project="WebFormsBridge.Compiler.DefaultItems.props"/>
 
   <PropertyGroup>
     <EnableRuntimeAspxCompilation Condition=" '$(EnableRuntimeAspxCompilation)' == '' ">false</EnableRuntimeAspxCompilation>
   </PropertyGroup>
 
-  <Import Project="CoreWebForms.Generator.props" />
+  <Import Project="WebFormsBridge.Generator.props" />
 
 </Project>

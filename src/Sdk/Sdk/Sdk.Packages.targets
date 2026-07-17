@@ -1,18 +1,18 @@
 <Project>
 
   <ItemGroup>
-    <PackageReference Include="CoreWebForms" Version="$(WebFormsVersion)" />
-    <PackageReference Include="CoreWebForms.Compiler" Version="$(WebFormsVersion)" />
-    <PackageReference Include="CoreWebForms.SystemWebExtensions" Version="$(WebFormsVersion)" />
-    <PackageReference Include="CoreWebForms.ConfigurationManager" Version="$(WebFormsVersion)" />
-    <PackageReference Include="CoreWebForms.Shim.Infrastructure" Version="$(WebFormsVersion)" />
-    <PackageReference Include="CoreWebForms.Shim.SystemWeb" Version="$(WebFormsVersion)" />
-    <PackageReference Include="CoreWebForms.Shim.SystemWebExtensions" Version="$(WebFormsVersion)" />
-    <PackageReference Include="CoreWebForms.SqlClient" Version="$(WebFormsVersion)" />
+    <PackageReference Include="WebFormsBridge" Version="$(WebFormsVersion)" />
+    <PackageReference Include="WebFormsBridge.Compiler" Version="$(WebFormsVersion)" />
+    <PackageReference Include="WebFormsBridge.SystemWebExtensions" Version="$(WebFormsVersion)" />
+    <PackageReference Include="WebFormsBridge.ConfigurationManager" Version="$(WebFormsVersion)" />
+    <PackageReference Include="WebFormsBridge.Shim.Infrastructure" Version="$(WebFormsVersion)" />
+    <PackageReference Include="WebFormsBridge.Shim.SystemWeb" Version="$(WebFormsVersion)" />
+    <PackageReference Include="WebFormsBridge.Shim.SystemWebExtensions" Version="$(WebFormsVersion)" />
+    <PackageReference Include="WebFormsBridge.SqlClient" Version="$(WebFormsVersion)" />
   </ItemGroup>
 
   <ItemGroup Condition=" '$(EnableRuntimeAspxCompilation)' == 'true' ">
-    <PackageReference Include="CoreWebForms.Compiler.Dynamic" Version="$(WebFormsVersion)" />
+    <PackageReference Include="WebFormsBridge.Compiler.Dynamic" Version="$(WebFormsVersion)" />
   </ItemGroup>
 
   <Import Project="NuGetContent.targets"/>

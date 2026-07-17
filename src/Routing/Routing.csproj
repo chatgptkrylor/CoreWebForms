@@ -4,7 +4,7 @@
     <TargetFrameworks>net9.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AssemblyName>CoreWebForms.Routing</AssemblyName>
+    <AssemblyName>WebFormsBridge.Routing</AssemblyName>
     <RootNamespace>WebForms.Routing</RootNamespace>
   </PropertyGroup>
 

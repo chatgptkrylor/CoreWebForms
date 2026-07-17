@@ -7,7 +7,7 @@
     <EnableMSTestRunner>true</EnableMSTestRunner>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
-    <AssemblyName>CoreWebForms.Compiler.Dynamic.Tests</AssemblyName>
+    <AssemblyName>WebFormsBridge.Compiler.Dynamic.Tests</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

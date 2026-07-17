@@ -5,7 +5,7 @@
     <TargetFramework>net9.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AssemblyName>CoreWebForms.HtmlTextWriter</AssemblyName>
+    <AssemblyName>WebFormsBridge.HtmlTextWriter</AssemblyName>
     <RootNamespace>System.Web</RootNamespace>
   </PropertyGroup>
 

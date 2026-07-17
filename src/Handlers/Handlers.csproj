@@ -5,7 +5,7 @@
     <IsShipped>true</IsShipped>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AssemblyName>CoreWebForms.HttpHandler</AssemblyName>
+    <AssemblyName>WebFormsBridge.HttpHandler</AssemblyName>
     <RootNamespace>WebForms.HttpHandler</RootNamespace>
     <WarningsAsErrors>Nullable</WarningsAsErrors>
   </PropertyGroup>

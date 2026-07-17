@@ -1,4 +1,4 @@
-# WebForms on ASP.NET Core
+# WebFormsBridge
 
 The goal of this project is to explore building some of the basic building blocks of the WebForms on ASP.NET Core. This will isolate out the actual components needed to build a functional page.
 
@@ -47,7 +47,7 @@ This will make use of `Microsoft.AspNetCore.SystemWebAdapters` to provide the `S
 1. Create a .NET 9 project similar to the following with the WebForms SDK:
 
     ```xml
-    <Project Sdk="CoreWebForms.Sdk/0.2.1">
+    <Project Sdk="WebFormsBridge.Sdk/0.2.1">
 
         <PropertyGroup>
             <TargetFrameworks>net9.0</TargetFrameworks>
@@ -98,3 +98,15 @@ For samples, please go to [the samples repo](https://github.com/CoreWebForms/Sam
 ## Design docs
 
 Please see [the design docs](./docs/) to see the designs and plans for how this are expected to work.
+
+## Acknowledgments
+
+WebFormsBridge builds on the work of others:
+
+- The ported `System.Web`/WebForms source in this repo originates from Microsoft Corporation's original
+  classic ASP.NET Framework implementation.
+- This project is a fork of [CoreWebForms/CoreWebForms](https://github.com/CoreWebForms/CoreWebForms), which
+  did the initial work of getting WebForms running on ASP.NET Core.
+- [`Microsoft.AspNetCore.SystemWebAdapters`](https://github.com/dotnet/systemweb-adapters) is the core
+  compatibility layer this project is built on, providing the `System.Web.HttpContext` surface WebForms
+  depends on.

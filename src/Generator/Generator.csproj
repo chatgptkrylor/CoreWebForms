@@ -4,11 +4,11 @@
     <TargetFramework>netstandard2.0</TargetFramework>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
-    <AssemblyName>CoreWebForms.Generator</AssemblyName>
+    <AssemblyName>WebFormsBridge.Generator</AssemblyName>
   </PropertyGroup>
 
   <PropertyGroup>
-    <PackageId>CoreWebForms.SourceGenerator</PackageId>
+    <PackageId>WebFormsBridge.SourceGenerator</PackageId>
     <IsRoslynComponent>true</IsRoslynComponent>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
   </PropertyGroup>
