@@ -123,13 +123,20 @@ values, reusing the exact same `TemplateBinderFactory.Create(pattern).BindValues
 No `LinkGenerator` dependency needed after all. Added `GetRouteUrlWithoutRouteNameTest` to
 `test/Webforms.Tests/PageForRoutingTest.cs` exercising `Control.GetRouteUrl(object)` end to end.
 
-**Sub-phase 3.2 — Test harness: web.config-XML-driven tests** (foundational for 3.3-3.7)
+**Sub-phase 3.2 — Test harness: web.config-XML-driven tests** (foundational for 3.3-3.7) — DONE
 `test/Webforms.Tests/HostedTestBase.cs` only takes a C# `servicesConfigure` callback today — no hook exists to
 feed a test a raw web.config XML fixture. Extend it (or add a sibling helper) so a test can supply a raw
 `<configuration>...</configuration>` string/file that flows through `WebConfigSource`/
 `WebConfigConfigurationProvider`, then assert on the resulting `IOptions<PagesSection>`/
 `IOptions<CompilationSection>`. Doing 3.3-3.7 before this exists would mean untested, unverifiable config
 changes.
+`WebConfigConfigurationProvider` now flattens `<system.web>` via `Microsoft.Extensions.Configuration.Xml`
+instead of a hand-written walker, and `HostedTestBase.CreateHostAsync`/`RunPage`/`RunPostBack`/
+`RunAsyncPostBack` accept an optional `webConfigXml` fixture; see `docs/designs/WebConfigTestHarness.md` and
+`test/Webforms.Tests/WebConfigTests.cs`. Two incidental fixes were needed along the way:
+`WebConfigSource.Build` (`src/Config/WebConfigSource.cs`) now resolves absolute config paths correctly, and
+the `Microsoft.Extensions.Configuration.Xml` package version was corrected to `9.0.18` to avoid a transitive
+CVE.
 
 **Sub-phase 3.3 — Register `CompilationSection` as real options** (prerequisite for 3.5)
 Add `services.AddOptions<CompilationSection>()` — doesn't exist anywhere today (`grep -rn
