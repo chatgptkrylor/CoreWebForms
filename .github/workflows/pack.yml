@@ -73,7 +73,11 @@ jobs:
           artifacts/webforms/package/release/*.nupkg
           artifacts/webforms/package/release/*.snupkg
     - name: Push nuget package to Azure storage
-      if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feature/') || github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+      # Disabled: this fork has no SLEET_CONNECTIONSTRING secret configured (that secret lives on the
+      # upstream CoreWebForms/CoreWebForms repo), so this step always fails with "Missing connectionString
+      # for azure account". Re-enable once a connection string is configured for this fork, or point it at
+      # a feed this fork actually owns.
+      if: false
       env:
         SLEET_FEED_TYPE: azure
         SLEET_FEED_CONTAINER: feed
