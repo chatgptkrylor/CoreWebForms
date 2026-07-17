@@ -138,10 +138,15 @@ instead of a hand-written walker, and `HostedTestBase.CreateHostAsync`/`RunPage`
 the `Microsoft.Extensions.Configuration.Xml` package version was corrected to `9.0.18` to avoid a transitive
 CVE.
 
-**Sub-phase 3.3 — Register `CompilationSection` as real options** (prerequisite for 3.5)
+**Sub-phase 3.3 — Register `CompilationSection` as real options** (prerequisite for 3.5) — DONE
 Add `services.AddOptions<CompilationSection>()` — doesn't exist anywhere today (`grep -rn
 "AddOptions<CompilationSection>"` → zero hits); the type is currently resolved purely from the Options
 system's bare defaults. No behavior change yet, just makes the section configurable at all.
+`services.AddOptions<CompilationSection>()` was added to `AddWebFormsCompilationCore`
+(`src/Compiler.Dynamic/WebFormsCompilerExtensions.cs`) with no `.Configure(...)` chained — confirmed
+empirically to be a no-behavior-change scaffold, since `PagesSection`'s own registration already activated
+the Options infrastructure; see `docs/designs/CompilationSectionOptions.md` and
+`test/Compiler.Dynamic.Tests/CompilationSectionOptionsTests.cs`.
 
 **Sub-phase 3.4 — `<pages>` config wiring**
 Parse `<system.web><pages>` attributes (`enableViewState`, `autoEventWireup`,
