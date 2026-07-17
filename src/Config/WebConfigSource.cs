@@ -13,6 +13,7 @@ internal sealed class WebConfigSource : FileConfigurationSource
 
     public override IConfigurationProvider Build(IConfigurationBuilder builder)
     {
+        ResolveFileProvider();
         EnsureDefaults(builder);
         return new WebConfigConfigurationProvider(this);
     }
