@@ -143,6 +143,20 @@ script-registration/bundling test) predated two unrelated prior renames: the ass
 diffed against live output (confirmed byte-stable across 3 runs), and regenerated from the real captured output —
 no product-code change was needed.
 
+**Follow-up (found via actual CI, not local runs):** the embedded resource URL token
+(`/__webforms/resource?s=<base64>`) encodes the rendering assembly's full name, including its `Version`. A local
+dev build is unstamped (always `1.0.0.0`); a real CI build is stamped by GitVersion (e.g. `0.2.0.0`), so a golden
+fixture built and verified only locally still diverges the moment it runs in CI — this is almost certainly the
+actual reason `test08` was originally marked `"Currently broken on CI"` in the first place, and the same issue
+affects `test14`'s resource URL (`Menu`'s `Focus.js`/popout-image resource references). Fixed properly in
+`DynamicCompilationTests.cs` via `RedactResourceTokens`, which redacts the whole opaque `resource?s=...` token
+(not just the version segment — the value has no other meaningfully-asserted content) for every fixture's
+comparison, mirroring the existing `RedactViewState` pattern. Both golden `.html` fixtures now store the literal
+`(dynamic)` placeholder for these tokens instead of a captured value. **Lesson for future fixtures:** verify new
+golden `.html` files against an actual CI run, not just repeated local runs — local-only byte-stability (as
+established practice here) proves determinism *within one environment*, but not parity *across* environments
+when a value depends on build-time versioning.
+
 ## Non-deterministic ViewState content (test fixture note, not a product gap)
 
 `test/Compiler.Dynamic.Tests/assets/test14` (`sitemapdemo.aspx`) renders a `Menu` bound to a `SiteMapDataSource`

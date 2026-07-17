@@ -171,11 +171,11 @@ public partial class DynamicCompilationTests
             // NoopDataProtector below) and should keep being checked byte-for-byte like the rest of the page.
             if (test == "test14")
             {
-                Assert.AreEqual(RedactViewState(expectedHtml.ReplaceLineEndings()), RedactViewState(result.ReplaceLineEndings()));
+                Assert.AreEqual(RedactViewState(RedactResourceTokens(expectedHtml.ReplaceLineEndings())), RedactViewState(RedactResourceTokens(result.ReplaceLineEndings())));
             }
             else
             {
-                Assert.AreEqual(expectedHtml.ReplaceLineEndings(), result.ReplaceLineEndings());
+                Assert.AreEqual(RedactResourceTokens(expectedHtml.ReplaceLineEndings()), RedactResourceTokens(result.ReplaceLineEndings()));
             }
         }
     }
@@ -191,6 +191,17 @@ public partial class DynamicCompilationTests
 
     [GeneratedRegex("""(name="__VIEWSTATE" id="__VIEWSTATE" value=")[^"]*(")""")]
     private static partial Regex ViewStateFieldRegex();
+
+    // The embedded-script resource URL token (/__webforms/resource?s=<base64>) encodes the rendering
+    // assembly's full name, including its Version - which is 1.0.0.0 in an unstamped local dev build but a
+    // real GitVersion-computed value (e.g. 0.2.0.0) in CI. Redact the whole opaque token so fixtures compare
+    // correctly in both environments; nothing about page correctness is asserted by pinning this specific
+    // encoded value. This was the likely reason test08 was originally marked "Currently broken on CI" before
+    // it got un-skipped - see docs/compatibility-gaps.md.
+    private static string RedactResourceTokens(string html) => ResourceTokenRegex().Replace(html, "resource?s=(dynamic)");
+
+    [GeneratedRegex("""resource\?s=[A-Za-z0-9_-]+""")]
+    private static partial Regex ResourceTokenRegex();
 
     // Allows for data protection to be turned off for testing purposes.
     private sealed class NoopDataProtector : IDataProtector, IDataProtectionProvider
