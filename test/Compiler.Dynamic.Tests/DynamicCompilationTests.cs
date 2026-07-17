@@ -3,6 +3,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using System.Web;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
@@ -18,7 +19,7 @@ using WebForms.Features;
 namespace Compiler.Dynamic.Tests;
 
 [TestClass]
-public class DynamicCompilationTests
+public partial class DynamicCompilationTests
 {
     private readonly TestContext _context;
 
@@ -45,11 +46,6 @@ public class DynamicCompilationTests
     [DataRow("test15", "ObjectDataSourceSample.aspx")]
     public async Task CompiledPageRuns(string test, params string[] pages)
     {
-        if (test == "test08")
-        {
-            Assert.Inconclusive("Currently broken on CI");
-        }
-
         if (test == "test13")
         {
             Assert.Inconclusive("Not implemented yet");
@@ -170,10 +166,12 @@ public class DynamicCompilationTests
             File.WriteAllText(tempPath, result);
             _context.WriteLine($"Wrote result to {tempPath}");
 
-            //TODO avoid this check, needed for Viewstate
+            // test14 is the one fixture whose __VIEWSTATE content is inherently non-deterministic (see
+            // RedactViewState); every other fixture's ViewState is fully deterministic (MAC is disabled via
+            // NoopDataProtector below) and should keep being checked byte-for-byte like the rest of the page.
             if (test == "test14")
             {
-                Assert.IsTrue(result.ReplaceLineEndings().Contains(expectedHtml.ReplaceLineEndings()));
+                Assert.AreEqual(RedactViewState(expectedHtml.ReplaceLineEndings()), RedactViewState(result.ReplaceLineEndings()));
             }
             else
             {
@@ -183,6 +181,16 @@ public class DynamicCompilationTests
     }
 
     private static string NormalizePage(string path) => path.Replace("/", "__");
+
+    // __VIEWSTATE itself is deterministic (MAC is disabled via NoopDataProtector below), but its *content* is not
+    // when a page includes SiteMapNodes without a url attribute: XmlSiteMapProvider.ConvertFromXmlNode assigns
+    // those a fresh Guid.NewGuid() as their key on every site map load (this is faithful classic-Framework
+    // behavior, see test14/Web.sitemap's url-less "Home"/"Services" nodes), which flows into the Menu control's
+    // ViewState. Redact the field's value so the fixture can still assert everything else exactly.
+    private static string RedactViewState(string html) => ViewStateFieldRegex().Replace(html, "$1(dynamic)$2");
+
+    [GeneratedRegex("""(name="__VIEWSTATE" id="__VIEWSTATE" value=")[^"]*(")""")]
+    private static partial Regex ViewStateFieldRegex();
 
     // Allows for data protection to be turned off for testing purposes.
     private sealed class NoopDataProtector : IDataProtector, IDataProtectionProvider

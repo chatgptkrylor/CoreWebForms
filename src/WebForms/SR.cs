@@ -609,6 +609,7 @@ internal static class SR
     public const string Empty_extension = "The file '{0}' must have an extension in order to be compiled.";
     public const string Empty_file_name = "The file name cannot be an empty string.";
     public const string Empty_path_has_no_directory = "Empty path has no directory.";
+    public const string EnableViewStateMac_Cannot_Be_Disabled = "Setting 'EnableViewStateMac' to 'false' is not supported, since doing so can lead to remote code execution (DevDiv #461378).";
     public const string Enablesessionstate_must_be_true_false_or_readonly = "enableSessionState must be set to true, false or ReadOnly";
     public const string EnumAttributeInvalidString = "'{0}' is not a valid value for the '{2}' attribute. '{2}' must be a single text (not numeric) value from the '{3}' enumeration.";
     public const string Enumerator_MoveNext_Not_Called = "You must call MoveNext on IEnumerator before accessing the Current property.";

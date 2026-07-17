@@ -4484,13 +4484,14 @@ window.onload = WebForm_RestoreScrollPosition;
         get { return _enableViewStateMac; }
         set
         {
-            // DevDiv #461378: EnableViewStateMac=false can lead to remote code execution, so we
-            // have an mechanism that forces this to keep its default value of 'true'. We only
-            // allow actually setting the value if this enforcement mechanism is inactive.
-            //if (!EnableViewStateMacRegistryHelper.EnforceViewStateMac)
+            // DevDiv #461378: EnableViewStateMac=false can lead to remote code execution, so this is
+            // unconditionally enforced (unlike classic Framework, there is no registry override here).
+            if (!value)
             {
-                _enableViewStateMac = value;
+                throw new HttpException(SR.GetString(SR.EnableViewStateMac_Cannot_Be_Disabled));
             }
+
+            _enableViewStateMac = value;
         }
     }
 
@@ -4870,69 +4871,29 @@ window.onload = WebForm_RestoreScrollPosition;
         }
     }
 
-    // !! IMPORTANT !!
-    // If you change this method, also change ProcessRequestAsync(bool, bool).
+    // Framework's synchronous path ran its own copy of ProcessRequestMain plus transaction (IsTransacted) and
+    // IIS7 trace bookkeeping. None of that is ported here (transactions are explicitly out of scope, see
+    // docs/compatibility-roadmap.md), so rather than reimplement dead infrastructure, synchronous callers are
+    // served by running the async pipeline to completion synchronously. Registered async tasks
+    // (Page.RegisterAsyncTask) are not executed on this path, matching the classic synchronous ProcessRequest's
+    // behavior (that path never called the async task manager either) — see docs/compatibility-gaps.md.
     private void ProcessRequest(bool includeStagesBeforeAsyncPoint, bool includeStagesAfterAsyncPoint)
     {
-        throw new NotImplementedException();
-#if PORT_SYNC_PROCESS
-        // Initialize the object and build the tree of controls.
-        // This must happen *after* the intrinsics have been set.
-        // On async pages only call Initialize once (ProcessRequest is called twice)
-        if (includeStagesBeforeAsyncPoint)
-        {
-            FrameworkInitialize();
-
-            this.ControlState = ControlState.FrameworkInitialized;
-        }
-
-        bool needToCallEndTrace = Context.WorkerRequest is IIS7WorkerRequest;
         try
         {
-            try
+            ProcessRequestAsync(includeStagesBeforeAsyncPoint, includeStagesAfterAsyncPoint).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            if (includeStagesAfterAsyncPoint)
             {
-                if (IsTransacted)
-                {
-                    ProcessRequestTransacted();
-                }
-                else
-                {
-                    // No transactions
-                    ProcessRequestMain(includeStagesBeforeAsyncPoint, includeStagesAfterAsyncPoint);
-                }
-
-                if (includeStagesAfterAsyncPoint)
-                {
-                    needToCallEndTrace = false;
-                    ProcessRequestEndTrace();
-                }
-            }
-            catch (ThreadAbortException)
-            {
-                try
-                {
-                    if (needToCallEndTrace)
-                    {
-                        ProcessRequestEndTrace();
-                    }
-                }
-                catch { }
-            }
-            finally
-            {
-                if (includeStagesAfterAsyncPoint)
-                {
-                    ProcessRequestCleanup();
-                }
+                // Call Unload events; mirrors the ProcessRequestAsync(HttpContext) overload's finally block.
+                ProcessRequestCleanup();
             }
         }
-        catch { throw; }    // Prevent Exception Filter Security Issue (ASURT 122835)
-#endif
     }
 
     // TAP version of ProcessRequest(bool, bool)
-    // !! IMPORTANT !!
-    // If you change this method, also change ProcessRequest(bool, bool).
     private async Task ProcessRequestAsync(bool includeStagesBeforeAsyncPoint, bool includeStagesAfterAsyncPoint)
     {
         // Initialize the object and build the tree of controls.
@@ -6305,10 +6266,7 @@ window.onload = WebForm_RestoreScrollPosition;
     void IHttpAsyncHandler.EndProcessRequest(IAsyncResult result)
         => TaskAsyncHelper.EndTask(result);
 
-    void IHttpHandler.ProcessRequest(HttpContext context)
-    {
-        throw new NotImplementedException();
-    }
+    void IHttpHandler.ProcessRequest(HttpContext context) => ProcessRequest(context);
 
 #if DBG
 // Temporary debugging method

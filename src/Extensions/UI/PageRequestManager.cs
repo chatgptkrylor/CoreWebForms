@@ -821,25 +821,18 @@ namespace System.Web.UI
                 // DevDiv 55447: Do not use Response.Flush and a NullStream to prevent Response.Writes
                 // from being written to the output stream, as calling Response.Flush causes headers to
                 // be written. This prevents cookies from being issued after this, for example.
-                // Instead, use a NullWriter that ignores Writes. We can change the writer used by HttpResponse
-                // using the internal SwitchWriter method.
-                // We must do this since data written via Response.Write will make the partial update
-                // response invalid.
-
-#if PORT_SWITCHWRITER
-                TextWriter oldWriter = null;
-                bool writerSwitched = false;
+                // Instead, swap HttpResponse's writer to a null writer, in case some control in this
+                // whole-page shadow-render bypasses the HtmlTextWriter parameter and writes straight to
+                // Response.Write/Response.Output — that must be swallowed too, or it corrupts the
+                // pipe-delimited delta payload. IPage.Response isn't wired up (see
+                // docs/compatibility-gaps.md), but the real Page's own Response property already works,
+                // and its Output setter (Microsoft.AspNetCore.SystemWebAdapters.HttpResponse.Output) is
+                // the direct equivalent of classic Framework's internal SwitchWriter.
+                HttpResponse response = _owner.Page.Response;
+                TextWriter oldWriter = response.Output;
+                response.Output = TextWriter.Null;
                 try
                 {
-                    // beginning of possible direct Response.Writes
-                    oldWriter = page.Response.SwitchWriter(TextWriter.Null);
-                    // if we cant switch the writer for some reason we need to know not to switch it back again in the finally block
-                    // writerSwitched will be false
-                    writerSwitched = true;
-
-                    // nullHtmlWriter captures any writes by controls to the textwriter they are passed.
-                    // Note that we could possibly just let null TextWriter we switched catch this data, but this
-                    // is more efficient.
                     HtmlTextWriter nullHtmlWriter = new HtmlTextWriter(TextWriter.Null);
                     foreach (Control control in containerControl.Controls)
                     {
@@ -848,15 +841,8 @@ namespace System.Web.UI
                 }
                 finally
                 {
-                    // end of possible direct Response.Writes
-                    if (writerSwitched)
-                    {
-                        page.Response.SwitchWriter(oldWriter);
-                    }
+                    response.Output = oldWriter;
                 }
-#else
-                throw new NotImplementedException("Cannot switch writer");
-#endif
             }
         }
 
@@ -868,12 +854,15 @@ namespace System.Web.UI
             // unit tests for it. Instead we just use our own page, which is the
             // same instance anyway (but easier to test with).
 
-#if PORT_SCRIPTREFERENCE
-            HttpResponseBase response = _owner.IPage.Response;
+            // Classic Framework called Cache.SetNoServerCaching() here, but that method (like
+            // SetNoStore()) was never ported onto this codebase's HttpCachePolicy shim — it only
+            // exposes SetCacheability/SetLastModified/SetMaxAge/SetExpires/SetOmitVaryStar
+            // (Microsoft.AspNetCore.SystemWebAdapters 2.0.0). SetCacheability(NoCache) is the closest
+            // available equivalent for keeping the AJAX delta response out of caches.
+            HttpResponse response = _owner.Page.Response;
 
             response.ContentType = "text/plain";
-            response.Cache.SetNoServerCaching();
-#endif
+            response.Cache.SetCacheability(HttpCacheability.NoCache);
 
             // Write out the version identifier, which helps the client-side deal with the response
             // in a back-compatible way when there are changes made server-side.
