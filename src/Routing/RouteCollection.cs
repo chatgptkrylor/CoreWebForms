@@ -63,7 +63,38 @@ public sealed class RouteCollection : IDisposable, IHttpHandlerCollection
 
     public VirtualPathData GetVirtualPath(RequestContext requestContext, RouteValueDictionary values)
     {
-        throw new NotImplementedException("Not implemented yet");
+        // No route name given, so mirror classic RouteCollection's actual semantics: try each registered
+        // route in turn (insertion order) and return the first whose required parameters are satisfied by
+        // `values`, using the same TemplateBinder.BindValues the named overload below already uses (it
+        // returns null when a required route parameter has no matching value). LinkGenerator's own
+        // name-less address scheme was tried here first, but it can't see these routes at all - endpoints
+        // built from MapPageRoute (via HttpHandlerEndpointConventionBuilder) carry no RouteNameMetadata or
+        // RouteValuesAddressMetadata, which is what LinkGenerator's unnamed lookup requires.
+        _rwLock.EnterReadLock();
+        RoutePattern[] patterns;
+        try
+        {
+            patterns = [.. _mapped.Values.Select(m => m.Pattern)];
+        }
+        finally
+        {
+            _rwLock.ExitReadLock();
+        }
+
+        foreach (var pattern in patterns)
+        {
+            var candidate = _templateBinder.Create(pattern).BindValues(values);
+
+            if (candidate != null)
+            {
+                return new VirtualPathData
+                {
+                    VirtualPath = NormalizeVirtualPath(candidate) ?? string.Empty
+                };
+            }
+        }
+
+        return new VirtualPathData { VirtualPath = string.Empty };
     }
 
     public VirtualPathData GetVirtualPath(RequestContext requestContext, string name, RouteValueDictionary values)
